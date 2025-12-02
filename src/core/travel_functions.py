@@ -4,16 +4,21 @@ Contains the main business logic for travel planning functionality.
 """
 
 import json
-from typing import List, Dict, Any
+import requests
+import base64
+import os
+from typing import List, Dict, Any, Optional
 try:
     from ..api.openai_client import get_client
     from ..utils.helpers import clean_response, validate_inputs, safe_json_parse, format_interests, format_health_focus, is_valid_chinese_location
+    from ..config.config import QWEN_MODEL_NAME
 except ImportError:
     import sys
     import os
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     from api.openai_client import get_client
     from utils.helpers import clean_response, validate_inputs, safe_json_parse, format_interests, format_health_focus, is_valid_chinese_location
+    from config.config import QWEN_MODEL_NAME
 
 
 def generate_destination_recommendation(season: str, 
@@ -339,3 +344,181 @@ def format_checklist_text(response: str) -> str:
         </div>
     </div>
     """
+
+
+def get_user_location() -> Optional[Dict[str, Any]]:
+    """
+    获取用户的当前位置信息（经纬度）。
+    
+    Returns:
+        包含经度和纬度的字典，如果获取失败则返回None。
+    """
+    try:
+        # 使用IP geolocation服务获取用户位置
+        response = requests.get('https://ipapi.co/json/')
+        if response.status_code == 200:
+            data = response.json()
+            if data.get('latitude') and data.get('longitude'):
+                return {
+                    'longitude': data['longitude'],
+                    'latitude': data['latitude']
+                }
+        return None
+    except Exception:
+        return None
+
+
+def get_amap_location_info(longitude: float, latitude: float) -> Dict[str, Any]:
+    """
+    调用高德地图逆地理编码接口，获取位置信息。
+    
+    Args:
+        longitude: 经度
+        latitude: 纬度
+    
+    Returns:
+        包含位置信息的字典
+    """
+    try:
+        # 从环境变量获取高德地图API密钥
+        amap_api_key = os.getenv('AMAP_API_KEY', '')
+        if not amap_api_key:
+            raise ValueError("高德地图API密钥未设置。请在.env文件中设置AMAP_API_KEY")
+        
+        # 构造高德地图逆地理编码API请求
+        url = f"https://restapi.amap.com/v3/geocode/regeo?output=json&location={longitude},{latitude}&key={amap_api_key}"
+        
+        response = requests.get(url)
+        if response.status_code == 200:
+            data = response.json()
+            if data.get('status') == '1' and data.get('regeocode'):
+                regeocode = data['regeocode']
+                return {
+                    'formatted_address': regeocode.get('formatted_address', ''),
+                    'province': regeocode.get('addressComponent', {}).get('province', ''),
+                    'city': regeocode.get('addressComponent', {}).get('city', ''),
+                    'district': regeocode.get('addressComponent', {}).get('district', ''),
+                    'township': regeocode.get('addressComponent', {}).get('township', ''),
+                    'neighborhood': regeocode.get('addressComponent', {}).get('neighborhood', {}).get('name', ''),
+                    'building': regeocode.get('addressComponent', {}).get('building', {}).get('name', '')
+                }
+        
+        return {
+            'formatted_address': f"经度：{longitude}，纬度：{latitude}",
+            'province': '',
+            'city': '',
+            'district': '',
+            'township': '',
+            'neighborhood': '',
+            'building': ''
+        }
+    
+    except Exception as e:
+        return {
+            'formatted_address': f"获取位置信息失败：{str(e)}",
+            'province': '',
+            'city': '',
+            'district': '',
+            'township': '',
+            'neighborhood': '',
+            'building': ''
+        }
+
+
+def generate_tour_guide(location_info: Dict[str, Any], image_path: str) -> str:
+    """
+    使用OpenAI API和Qwen模型生成导游词。
+    
+    Args:
+        location_info: 包含位置信息的字典
+        image_path: 上传的图片路径
+    
+    Returns:
+        生成的导游词文本
+    """
+    try:
+        client = get_client()
+        
+        # 准备系统提示
+        system_prompt = """你是一个专业的AI导游，专为银发族提供温暖贴心的导游服务。你具有以下特点：
+        1. 温暖贴心：用温暖、耐心的语气与老年朋友交流
+        2. 专业可靠：基于丰富的旅游知识和经验提供专业建议
+        3. 细致周到：考虑到老年人的特殊需求和关注点
+        4. 实用性强：提供的信息切实可行，便于实施
+        5. 文化内涵：注重文化传承，让旅行更有意义
+
+        请根据用户提供的地理位置信息和图片，生成一份详细的、适合银发族的导游词。导游词应包括：
+        1. 景点介绍：简要介绍该地点的基本情况
+        2. 历史文化：介绍该地点的历史背景和文化内涵
+        3. 旅游建议：为老年朋友提供实用的旅游建议，包括最佳游览时间、注意事项等
+        4. 温馨提示：针对老年朋友的特殊需求，提供温馨提示
+
+        请用口语化的表达，避免使用过于专业的术语，让导游词更加亲切易懂。
+        """
+        
+        # 准备用户提示
+        user_prompt = f"""地理位置信息：
+        - 详细地址：{location_info.get('formatted_address', '')}
+        - 省份：{location_info.get('province', '')}
+        - 城市：{location_info.get('city', '')}
+        - 区域：{location_info.get('district', '')}
+        - 乡镇：{location_info.get('township', '')}
+        - 社区：{location_info.get('neighborhood', '')}
+        - 建筑：{location_info.get('building', '')}
+
+        请根据以上地理位置信息和上传的图片，生成一份适合银发族的导游词。
+        """
+        
+        # 读取图片并编码为base64
+        with open(image_path, 'rb') as f:
+            image_data = base64.b64encode(f.read()).decode('utf-8')
+        
+        # 调用OpenAI API生成导游词
+        response = client.client.chat.completions.create(
+            model=QWEN_MODEL_NAME,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": [
+                    {"type": "text", "text": user_prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_data}"}}
+                ]}
+            ],
+            max_tokens=2048,
+            temperature=0.7
+        )
+        
+        return clean_response(response.choices[0].message.content.strip())
+        
+    except Exception as e:
+        return f"抱歉，生成导游词时出现了错误: {str(e)}"
+
+
+def play_tts(text: str) -> str:
+    """
+    调用本地TTS服务播放导游词。
+    
+    Args:
+        text: 要播放的文本
+    
+    Returns:
+        播放状态信息
+    """
+    try:
+        # 这里可以实现调用本地TTS服务的逻辑
+        # 例如使用pyttsx3库
+        import pyttsx3
+        
+        engine = pyttsx3.init()
+        # 设置语速（较慢，适合老年人）
+        engine.setProperty('rate', 150)
+        # 设置音量
+        engine.setProperty('volume', 1.0)
+        
+        # 播放文本
+        engine.say(text)
+        engine.runAndWait()
+        
+        return "导游词播放完成"
+        
+    except Exception as e:
+        return f"播放导游词时出现错误: {str(e)}"

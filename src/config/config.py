@@ -13,6 +13,10 @@ MODEL_NAME = "deepseek-ai/DeepSeek-V3.2-Exp"
 MAX_TOKENS = 4096
 TEMPERATURE = 0.7
 
+# 高德地图API配置
+AMAP_JS_API_KEY = os.getenv("AMAP_JS_API_KEY", "")
+AMAP_JS_API_SECRET = os.getenv("AMAP_JS_API_SECRET", "")
+
 # ModelScope API Configuration
 MODELSCOPE_API_KEY = os.getenv("MODELSCOPE_API_KEY", "") or API_KEY
 MODELSCOPE_BASE_URL = "https://api-inference.modelscope.cn/v1/"
@@ -23,7 +27,7 @@ DEEPSEEK_MODEL_NAME = "deepseek-ai/DeepSeek-V3.2-Exp"
 APP_TITLE = "🧳 银发族智能旅行助手"
 APP_DESCRIPTION = "专为中老年朋友设计的温暖贴心的旅行规划伙伴"
 SERVER_HOST = "0.0.0.0"
-SERVER_PORT = 7860
+SERVER_PORT = 7862
 
 # UI Configuration
 THEME_PRIMARY = "purple"
