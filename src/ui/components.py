@@ -12,7 +12,8 @@ try:
         DURATION_OPTIONS, DEFAULT_INTERESTS, DEFAULT_HEALTH_FOCUS, 
         DEFAULT_SEASON, DEFAULT_HEALTH_STATUS, DEFAULT_BUDGET, 
         DEFAULT_MOBILITY, DEFAULT_DURATION, CUSTOM_CSS, LOADING_HTML,
-        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY
+        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY,
+        AMAP_JS_API_KEY, AMAP_JS_API_SECRET
     )
 except ImportError:
     import sys
@@ -24,7 +25,8 @@ except ImportError:
         DURATION_OPTIONS, DEFAULT_INTERESTS, DEFAULT_HEALTH_FOCUS, 
         DEFAULT_SEASON, DEFAULT_HEALTH_STATUS, DEFAULT_BUDGET, 
         DEFAULT_MOBILITY, DEFAULT_DURATION, CUSTOM_CSS, LOADING_HTML,
-        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY
+        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY,
+        AMAP_JS_API_KEY, AMAP_JS_API_SECRET
     )
 
 
@@ -404,6 +406,119 @@ def create_video_editor_section() -> Dict[str, Any]:
         'result_message': result_message,
         'video_output': video_output,
         'download_button': download_button
+    }
+
+def create_ai_tour_section() -> dict:
+    """Create AI tour section components."""
+    from config.config import AMAP_JS_API_KEY
+    
+    with gr.Blocks() as ai_tour_block:
+        header = gr.HTML('''
+        <div style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); color: white; padding: 25px; border-radius: 15px; margin-bottom: 20px; text-align: center;">
+            <h2 style="margin: 0; font-size: 32px;">🤖 AI 智能导览</h2>
+            <p style="margin: 10px 0 0 0; font-size: 16px;">上传图片并获取位置信息，AI将为您生成详细的导游词</p>
+        </div>
+        ''')
+        
+        with gr.Row():
+            with gr.Column(scale=1):
+                image_upload = gr.Image(
+                    label="📷 上传图片",
+                    type="filepath"
+                )
+        
+        # 地图显示区域
+        amap_js_url = "https://webapi.amap.com/maps?v=1.4.15&key={}".format(AMAP_JS_API_KEY)
+        map_html_content = '''
+        <div style="background: white; padding: 10px; border-radius: 10px; margin-bottom: 20px; border: 1px solid #ddd;">
+            <h3 style="margin: 0 0 15px 0; color: #2c3e50; font-size: 18px;">🗺️ 位置选择</h3>
+            <div id="amap_container" style="width: 100%; height: 400px;"></div>
+        </div>
+        
+        <script type="text/javascript">
+            window._AMapSecurityConfig = {
+                securityJsCode: "AMAP_JS_API_SECRET_PLACEHOLDER",
+            };
+        </script>
+        <script type="text/javascript" src="AMAP_JS_URL_PLACEHOLDER"></script>
+        <script type="text/javascript">
+            // 初始化地图
+            var map = new AMap.Map('amap_container', {
+                zoom: 15,
+                center: [116.397428, 39.90923]
+            });
+            
+            // 添加标记
+            var marker = new AMap.Marker({
+                position: [116.397428, 39.90923],
+                draggable: true
+            });
+            map.add(marker);
+            
+            // 获取当前位置
+            map.plugin('AMap.Geolocation', function() {
+                var geolocation = new AMap.Geolocation({
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    buttonOffset: new AMap.Pixel(10, 20),
+                    zoomToAccuracy: true,
+                    buttonPosition: 'RB'
+                });
+                
+                map.addControl(geolocation);
+                
+                geolocation.getCurrentPosition(function(status, result) {
+                    if (status === 'complete') {
+                        // 成功获取位置
+                        var position = result.position;
+                        map.setCenter(position);
+                        marker.setPosition(position);
+                    }
+                });
+            });
+            
+            // 监听标记拖动事件
+            AMap.event.addListener(marker, 'dragend', function(e) {
+                var position = e.lnglat;
+                // 将位置信息传递给Gradio
+                gradioApp().querySelector('[data-testid="json-input"]').value = JSON.stringify({
+                    longitude: position.lng,
+                    latitude: position.lat
+                });
+            });
+        </script>
+        '''
+        map_html_content = map_html_content.replace('AMAP_JS_URL_PLACEHOLDER', amap_js_url)
+        map_html_content = map_html_content.replace('AMAP_JS_API_SECRET_PLACEHOLDER', AMAP_JS_API_SECRET)
+        map_html = gr.HTML(map_html_content)
+        
+        # 隐藏的JSON输入，用于传递位置信息
+        location_input = gr.JSON(
+            label="位置信息（隐藏）",
+            visible=False,
+            value={"longitude": 116.397428, "latitude": 39.90923}
+        )
+        
+        # 操作按钮
+        btn_generate = gr.Button("🎤 开始导览", variant="primary", size="lg")
+        
+        # 输出区域
+        tour_guide_output = gr.Textbox(
+            label="✨ 导游词",
+            lines=15,
+            max_lines=25
+        )
+        
+        # 播放按钮
+        play_tts_btn = gr.Button("🔊 播放导游词", variant="secondary", size="lg")
+    
+    return {
+        'image_upload': image_upload,
+        'map_html': map_html,
+        'location_input': location_input,
+        'btn_generate': btn_generate,
+        'tour_guide_output': tour_guide_output,
+        'play_tts_btn': play_tts_btn
     }
 
 def create_app_theme() -> gr.themes.Soft:

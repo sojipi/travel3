@@ -15,7 +15,11 @@ try:
     from .core.travel_functions import (
         generate_destination_recommendation,
         generate_itinerary_plan,
-        generate_checklist
+        generate_checklist,
+        get_user_location,
+        get_amap_location_info,
+        generate_tour_guide,
+        play_tts
     )
     from .core.video_editor import create_ai_video, validate_media_files
     from .ui.components import (
@@ -25,6 +29,7 @@ try:
         create_itinerary_section,
         create_checklist_section,
         create_video_editor_section,
+        create_ai_tour_section,
         create_footer,
         create_loading_animation,
         hide_loading_animation
@@ -35,7 +40,11 @@ except ImportError:
     from core.travel_functions import (
         generate_destination_recommendation,
         generate_itinerary_plan,
-        generate_checklist
+        generate_checklist,
+        get_user_location,
+        get_amap_location_info,
+        generate_tour_guide,
+        play_tts
     )
     from core.video_editor import create_ai_video, validate_media_files
     from ui.components import (
@@ -45,6 +54,7 @@ except ImportError:
         create_itinerary_section,
         create_checklist_section,
         create_video_editor_section,
+        create_ai_tour_section,
         create_footer,
         create_loading_animation,
         hide_loading_animation
@@ -246,11 +256,58 @@ def create_app() -> gr.Blocks:
                 outputs=[gr.File(label="下载视频")]
             )
         
+        with gr.Tab("🤖 AI 导览"):
+            ai_tour_section = create_ai_tour_section()
+            
+            # Bind AI tour generation events
+            def generate_tour(location_info, image_path):
+                try:
+                    # Validate inputs
+                    if not location_info or not image_path:
+                        return "请上传图片并选择位置"
+                    
+                    # Get location information from Amap
+                    longitude = location_info.get('longitude', 0)
+                    latitude = location_info.get('latitude', 0)
+                    amap_location_info = get_amap_location_info(longitude, latitude)
+                    
+                    # Generate tour guide using OpenAI and Qwen model
+                    tour_guide = generate_tour_guide(amap_location_info, image_path)
+                    
+                    return tour_guide
+                    
+                except Exception as e:
+                    return f"生成导游词时出现错误: {str(e)}"
+            
+            ai_tour_section['btn_generate'].click(
+                fn=generate_tour,
+                inputs=[
+                    ai_tour_section['location_input'],
+                    ai_tour_section['image_upload']
+                ],
+                outputs=ai_tour_section['tour_guide_output']
+            )
+            
+            # Bind TTS playback event
+            def play_tour_guide(tour_guide_text):
+                if not tour_guide_text:
+                    return "导游词为空，请先生成导游词"
+                
+                return play_tts(tour_guide_text)
+            
+            ai_tour_section['play_tts_btn'].click(
+                fn=play_tour_guide,
+                inputs=ai_tour_section['tour_guide_output'],
+                outputs=ai_tour_section['play_tts_btn']
+            )
+        
         # Create footer
         create_footer()
         
         return app
 
+
+from config.config import SERVER_PORT
 
 def main():
     """Main function to launch the application."""
@@ -260,7 +317,7 @@ def main():
     # Launch the application
     app.launch(
         server_name="0.0.0.0",
-        server_port=7861,
+        server_port=SERVER_PORT,
         share=False,
         inbrowser=True,
         debug=False
