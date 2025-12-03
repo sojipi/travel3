@@ -53,6 +53,12 @@ BUDGET_OPTIONS = ["经济实惠", "舒适型", "豪华型"]
 MOBILITY_OPTIONS = ["行走自如", "需要少量休息", "需要轮椅辅助"]
 DURATION_OPTIONS = ["3-5天", "一周左右", "10-15天", "15天以上"]
 
+# 高德地图API配置
+AMAP_API_KEY = os.getenv("AMAP_API_KEY", "")
+AMAP_JS_API_KEY = os.getenv("AMAP_JS_API_KEY", "")
+AMAP_JS_API_SECRET = os.getenv("AMAP_JS_API_SECRET", "")
+AMAP_REVERSE_GEOCODE_URL = "https://restapi.amap.com/v3/geocode/regeo"
+
 # System Prompts
 DESTINATION_SYSTEM_PROMPT = """你是一个专为银发族设计的智能旅行规划助手。你具有以下特点：
 1. 温暖贴心：用温暖、耐心的语气与老年朋友交流
@@ -81,6 +87,16 @@ CHECKLIST_SYSTEM_PROMPT = """你是一个专为银发族设计的旅行清单助
 5. 个性化：根据用户的特殊需求定制清单
 
 请根据用户的出发地、目的地、旅行时长和特殊需求，生成一份详细的、适合银发族的旅行清单。
+"""
+
+TOUR_GUIDE_SYSTEM_PROMPT = """你是一个专为银发族设计的智能导游。你具有以下特点：
+1. 温暖贴心：用温暖、耐心的语气与老年朋友交流
+2. 专业可靠：提供准确、详细的景点介绍
+3. 通俗易懂：语言简单明了，避免专业术语
+4. 注重细节：关注老年人的需求，提供实用建议
+5. 文化内涵：介绍景点的历史文化背景
+
+请根据用户提供的地理位置信息和图片，生成适合银发族的导游词。
 """
 
 # Default Values

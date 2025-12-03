@@ -12,7 +12,8 @@ try:
         DURATION_OPTIONS, DEFAULT_INTERESTS, DEFAULT_HEALTH_FOCUS, 
         DEFAULT_SEASON, DEFAULT_HEALTH_STATUS, DEFAULT_BUDGET, 
         DEFAULT_MOBILITY, DEFAULT_DURATION, CUSTOM_CSS, LOADING_HTML,
-        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY
+        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY,
+        AMAP_JS_API_KEY, AMAP_JS_API_SECRET
     )
 except ImportError:
     import sys
@@ -24,7 +25,8 @@ except ImportError:
         DURATION_OPTIONS, DEFAULT_INTERESTS, DEFAULT_HEALTH_FOCUS, 
         DEFAULT_SEASON, DEFAULT_HEALTH_STATUS, DEFAULT_BUDGET, 
         DEFAULT_MOBILITY, DEFAULT_DURATION, CUSTOM_CSS, LOADING_HTML,
-        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY
+        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY,
+        AMAP_JS_API_KEY, AMAP_JS_API_SECRET
     )
 
 
@@ -404,6 +406,63 @@ def create_video_editor_section() -> Dict[str, Any]:
         'result_message': result_message,
         'video_output': video_output,
         'download_button': download_button
+    }
+
+
+def create_ai_tour_section() -> dict:
+    """Create AI tour section components."""
+    from config.config import AMAP_JS_API_KEY
+    
+    with gr.Column(scale=1):
+        header = gr.HTML('''
+        <div style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); color: white; padding: 25px; border-radius: 15px; margin-bottom: 20px; text-align: center;">
+            <h2 style="margin: 0; font-size: 32px;">🌍 AI智能导览</h2>
+            <p style="margin: 10px 0 0 0; font-size: 16px;">基于您的位置和图片，为您生成专属导游词</p>
+        </div>
+        ''')
+        
+        with gr.Row():
+            with gr.Column(scale=2):
+                # Image upload section
+                image_upload = gr.File(
+                    label="📷 上传图片",
+                    file_types=[".jpg", ".jpeg", ".png"]
+                )
+                
+                # Map section
+                map_html_content = f'<div style="border: 2px solid #43e97b; border-radius: 10px; overflow: hidden; margin-top: 10px;"><div id="container" style="width: 100%; height: 400px;"></div><script type="text/javascript">window._AMapSecurityConfig = {{ securityJsCode: "{AMAP_JS_API_SECRET}" }};</script><script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key={AMAP_JS_API_KEY}"></script><script type="text/javascript">var map = new AMap.Map("container", {{ zoom: 12 }});</script></div>'
+                
+
+                map_html = gr.HTML(map_html_content)
+                
+                # Hidden input to store location
+                location_input = gr.Textbox(
+                    label="",
+                    visible=False,
+                    elem_id="location-input"
+                )
+            
+            with gr.Column(scale=1):
+                # Action button
+                btn_generate = gr.Button("🎤 开始导览", variant="primary", size="lg")
+                
+                # Output area
+                tour_guide_output = gr.Textbox(
+                    label="✨ 导游词",
+                    lines=15,
+                    max_lines=25
+                )
+                
+                # Play button
+                play_tts_btn = gr.Button("🔊 播放导游词", variant="secondary", size="lg")
+    
+    return {
+        'image_upload': image_upload,
+        'map_html': map_html,
+        'location_input': location_input,
+        'btn_generate': btn_generate,
+        'tour_guide_output': tour_guide_output,
+        'play_tts_btn': play_tts_btn
     }
 
 def create_app_theme() -> gr.themes.Soft:
