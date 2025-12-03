@@ -15,7 +15,11 @@ try:
     from .core.travel_functions import (
         generate_destination_recommendation,
         generate_itinerary_plan,
-        generate_checklist
+        generate_checklist,
+        generate_tour_guide,
+        get_user_location,
+        get_amap_location_info,
+        play_tts
     )
     from .core.video_editor import create_ai_video, validate_media_files
     from .ui.components import (
@@ -25,9 +29,9 @@ try:
         create_itinerary_section,
         create_checklist_section,
         create_video_editor_section,
+        create_ai_tour_section,
         create_footer,
-        create_loading_animation,
-        hide_loading_animation
+        create_loading_animation
     )
     from .utils.helpers import extract_hotels_from_itinerary
 except ImportError:
@@ -35,7 +39,11 @@ except ImportError:
     from core.travel_functions import (
         generate_destination_recommendation,
         generate_itinerary_plan,
-        generate_checklist
+        generate_checklist,
+        generate_tour_guide,
+        get_user_location,
+        get_amap_location_info,
+        play_tts
     )
     from core.video_editor import create_ai_video, validate_media_files
     from ui.components import (
@@ -45,9 +53,9 @@ except ImportError:
         create_itinerary_section,
         create_checklist_section,
         create_video_editor_section,
+        create_ai_tour_section,
         create_footer,
-        create_loading_animation,
-        hide_loading_animation
+        create_loading_animation
     )
     from utils.helpers import extract_hotels_from_itinerary
 
@@ -180,6 +188,49 @@ def create_app() -> gr.Blocks:
         
         with gr.Tab("🎬 视频制作"):
             video_section = create_video_editor_section()
+        
+        with gr.Tab("🌍 AI智能导览"):
+            ai_tour_section = create_ai_tour_section()
+            
+            # Bind AI tour events
+            def start_tour(location_str, image_file):
+                if not location_str:
+                    return "请先获取位置信息"
+                    
+                if not image_file:
+                    return "请上传图片"
+                    
+                try:
+                    # Parse location
+                    longitude, latitude = map(float, location_str.split(','))
+                    
+                    # Get location info from AMAP
+                    location_info = get_amap_location_info(latitude, longitude)
+                    if not location_info:
+                        return "无法获取位置信息"
+                    
+                    # Generate tour guide
+                    tour_guide = generate_tour_guide(location_info, image_file.name)
+                    return tour_guide
+                    
+                except Exception as e:
+                    return f"生成导游词失败: {str(e)}"
+            
+            ai_tour_section['btn_generate'].click(
+                fn=start_tour,
+                inputs=[
+                    ai_tour_section['location_input'],
+                    ai_tour_section['image_upload']
+                ],
+                outputs=ai_tour_section['tour_guide_output']
+            )
+            
+            # Bind TTS play event
+            ai_tour_section['play_tts_btn'].click(
+                fn=play_tts,
+                inputs=ai_tour_section['tour_guide_output'],
+                outputs=ai_tour_section['play_tts_btn']
+            )
             
             # Bind video generation events
             def generate_video(images, audio):
