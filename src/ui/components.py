@@ -12,7 +12,8 @@ try:
         DURATION_OPTIONS, DEFAULT_INTERESTS, DEFAULT_HEALTH_FOCUS, 
         DEFAULT_SEASON, DEFAULT_HEALTH_STATUS, DEFAULT_BUDGET, 
         DEFAULT_MOBILITY, DEFAULT_DURATION, CUSTOM_CSS, LOADING_HTML,
-        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY
+        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY,
+        AMAP_INIT_SCRIPT, AMAP_WEB_API_KEY, AMAP_API_SECRET
     )
 except ImportError:
     import sys
@@ -24,7 +25,8 @@ except ImportError:
         DURATION_OPTIONS, DEFAULT_INTERESTS, DEFAULT_HEALTH_FOCUS, 
         DEFAULT_SEASON, DEFAULT_HEALTH_STATUS, DEFAULT_BUDGET, 
         DEFAULT_MOBILITY, DEFAULT_DURATION, CUSTOM_CSS, LOADING_HTML,
-        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY
+        APP_TITLE, APP_DESCRIPTION, THEME_PRIMARY, THEME_SECONDARY,
+        AMAP_INIT_SCRIPT, AMAP_WEB_API_KEY, AMAP_API_SECRET
     )
 
 
@@ -333,6 +335,89 @@ def hide_loading_animation() -> str:
         })();
     </script>
     """
+
+
+def create_ai_guide_section() -> Dict[str, Any]:
+    """Create the AI guide section with Amap map integration."""
+    with gr.Column(scale=1):
+        header = gr.HTML('''
+        <div style="background: linear-gradient(135deg, #43cea2 0%, #185a9d 100%); color: white; padding: 25px; border-radius: 15px; margin-bottom: 20px; text-align: center;">
+            <h2 style="margin: 0; font-size: 32px;">🧭 AI智能导览</h2>
+            <p style="margin: 10px 0 0 0; font-size: 16px;">基于当前位置生成智能导游词，支持实景讲解</p>
+        </div>
+        ''')
+        
+        # 高德地图展示（iframe方式 - 可动态更新）
+        def get_map_html(lat: float = 39.908860, lng: float = 116.397390) -> str:
+            return f'''
+            <div style="height: 500px; border-radius: 15px; overflow: hidden; border: 2px solid #e0e0e0;">
+                <iframe 
+                    src="https://www.amap.com/place/100000011842430?zoom=15&markers=pos:{lng},{lat}|title:当前位置|content:AI导览位置" 
+                    width="100%" 
+                    height="100%" 
+                    frameborder="0" 
+                    style="border:0;">
+                </iframe>
+            </div>
+            '''
+        
+        map_html = gr.HTML(value=get_map_html())
+        
+        # 经纬度显示
+        with gr.Row():
+            lat_input = gr.Number(label="纬度", value=39.908860, precision=6)
+            lng_input = gr.Number(label="经度", value=116.397390, precision=6)
+        
+        # 图片上传
+        image_upload = gr.Image(
+        label="📸 上传实景图片",
+        type="pil",
+        height=300
+    )
+        
+        # 导览设置
+        with gr.Row():
+            voice_style = gr.Dropdown(
+                choices=["标准男声", "温暖女声", "亲切男声", "甜美女声"],
+                label="语音风格",
+                value="温暖女声"
+            )
+            speed = gr.Slider(
+                minimum=0.5,
+                maximum=2.0,
+                value=1.0,
+                step=0.1,
+                label="语速"
+            )
+        
+        # 功能按钮
+        btn = gr.Button("🎤 开始智能导览", variant="primary", size="lg")
+        
+        # 导览结果
+        guide_output = gr.Textbox(
+            label="📜 导游词",
+            lines=10,
+            max_lines=20,
+            info="AI生成的智能导游词"
+        )
+        
+        # 语音播放控件
+        audio_output = gr.Audio(
+            label="🔊 导览语音",
+            autoplay=False
+        )
+    
+    return {
+        'map_html': map_html,
+        'lat_input': lat_input,
+        'lng_input': lng_input,
+        'image_upload': image_upload,
+        'voice_style': voice_style,
+        'speed': speed,
+        'button': btn,
+        'guide_output': guide_output,
+        'audio_output': audio_output
+    }
 
 
 def create_video_editor_section() -> Dict[str, Any]:

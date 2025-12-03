@@ -13,6 +13,12 @@ MODEL_NAME = "deepseek-ai/DeepSeek-V3.2-Exp"
 MAX_TOKENS = 4096
 TEMPERATURE = 0.7
 
+# 高德地图API配置
+AMAP_WEB_API_KEY = os.getenv("AMAP_WEB_API_KEY", "")
+AMAP_SERVER_API_KEY = os.getenv("AMAP_SERVER_API_KEY", "")
+AMAP_API_SECRET = os.getenv("AMAP_API_SECRET", "").strip('"') # 去除可能的引号
+AMAP_REGEOCODE_URL = "https://restapi.amap.com/v3/geocode/regeo"
+
 # ModelScope API Configuration
 MODELSCOPE_API_KEY = os.getenv("MODELSCOPE_API_KEY", "") or API_KEY
 MODELSCOPE_BASE_URL = "https://api-inference.modelscope.cn/v1/"
@@ -97,6 +103,113 @@ CUSTOM_CSS = """
 .gr-button {font-size: 18px !important; padding: 12px 20px !important;}
 .gr-textbox input {font-size: 16px !important;}
 .gr-multiselect {min-height: 120px !important;}
+"""
+
+# 高德地图初始化脚本
+AMAP_INIT_SCRIPT = """
+<script src="https://webapi.amap.com/maps?v=2.0&key={amap_web_key}"></script>
+<script>
+// 配置安全密钥
+window._AMapSecurityConfig = {{
+    securityJsCode: "{amap_api_secret}",
+}};
+
+// 初始化地图函数
+window.initAMap = function() {{
+    // 地图初始化应该在地图容器div已经添加到DOM树之后
+    var map = new AMap.Map("amap_container", {{
+        zoom: 12,
+        center: [116.397428, 39.90923]
+    }});
+
+    // 添加标记
+    var marker = new AMap.Marker({{
+        position: map.getCenter(),
+        draggable: true,
+        cursor: 'move'
+    }});
+    map.add(marker);
+
+    // 监听标记拖动结束事件
+    marker.on('dragend', function(e) {{
+        var position = e.target.getPosition();
+        // 更新Gradio组件中的经纬度值
+        var latInputs = document.querySelectorAll('input[aria-label="纬度"]');
+        var lngInputs = document.querySelectorAll('input[aria-label="经度"]');
+        if (latInputs.length > 0) {{
+            latInputs[0].value = position.lat.toFixed(6);
+            latInputs[0].dispatchEvent(new Event('input'));
+        }}
+        if (lngInputs.length > 0) {{
+            lngInputs[0].value = position.lng.toFixed(6);
+            lngInputs[0].dispatchEvent(new Event('input'));
+        }}
+    }});
+
+    // 监听地图点击事件
+    map.on('click', function(e) {{
+        marker.setPosition(e.lnglat);
+        var latInputs = document.querySelectorAll('input[aria-label="纬度"]');
+        var lngInputs = document.querySelectorAll('input[aria-label="经度"]');
+        if (latInputs.length > 0) {{
+            latInputs[0].value = e.lnglat.lat.toFixed(6);
+            latInputs[0].dispatchEvent(new Event('input'));
+        }}
+        if (lngInputs.length > 0) {{
+            lngInputs[0].value = e.lnglat.lng.toFixed(6);
+            lngInputs[0].dispatchEvent(new Event('input'));
+        }}
+    }});
+
+    // 获取当前定位
+    map.plugin('AMap.Geolocation', function() {{
+        var geolocation = new AMap.Geolocation({{
+            enableHighAccuracy: true,
+            timeout: 10000,
+            buttonPosition: 'RB',
+            buttonOffset: new AMap.Pixel(10, 20),
+            zoomToAccuracy: true
+        }});
+        map.addControl(geolocation);
+        
+        geolocation.getCurrentPosition(function(status, result) {{
+            if (status === 'complete') {{
+                marker.setPosition(result.position);
+                map.setCenter(result.position);
+                var latInputs = document.querySelectorAll('input[aria-label="纬度"]');
+                var lngInputs = document.querySelectorAll('input[aria-label="经度"]');
+                if (latInputs.length > 0) {{
+                    latInputs[0].value = result.position.lat.toFixed(6);
+                    latInputs[0].dispatchEvent(new Event('input'));
+                }}
+                if (lngInputs.length > 0) {{
+                    lngInputs[0].value = result.position.lng.toFixed(6);
+                    lngInputs[0].dispatchEvent(new Event('input'));
+                }}
+            }}
+        }});
+    }});
+
+    // 监听经纬度输入变化
+    document.addEventListener('input', function(e) {{
+        if (e.target && (e.target.getAttribute('aria-label') === '纬度' || e.target.getAttribute('aria-label') === '经度')) {{
+            if (map && marker) {{
+                var lat = document.querySelector('input[aria-label="纬度"]').value;
+                var lng = document.querySelector('input[aria-label="经度"]').value;
+                if (lat && lng) {{
+                    marker.setPosition([parseFloat(lng), parseFloat(lat)]);
+                    map.setCenter([parseFloat(lng), parseFloat(lat)]);
+                }}
+            }}
+        }}
+    }});
+}}
+
+// 页面加载完成后初始化地图
+window.addEventListener('load', function() {{
+    initAMap();
+}});
+</script>
 """
 
 # HTML Templates

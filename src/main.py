@@ -25,10 +25,12 @@ try:
         create_itinerary_section,
         create_checklist_section,
         create_video_editor_section,
+        create_ai_guide_section,
         create_footer,
         create_loading_animation,
         hide_loading_animation
     )
+    from .core.ai_guide import AIGuideService
     from .utils.helpers import extract_hotels_from_itinerary
 except ImportError:
     from config.config import APP_TITLE, APP_DESCRIPTION, CUSTOM_CSS
@@ -38,6 +40,7 @@ except ImportError:
         generate_checklist
     )
     from core.video_editor import create_ai_video, validate_media_files
+    from core.ai_guide import AIGuideService
     from ui.components import (
         create_app_theme,
         create_header,
@@ -45,6 +48,7 @@ except ImportError:
         create_itinerary_section,
         create_checklist_section,
         create_video_editor_section,
+        create_ai_guide_section,
         create_footer,
         create_loading_animation,
         hide_loading_animation
@@ -178,6 +182,60 @@ def create_app() -> gr.Blocks:
                 outputs=checklist_section['loading_output']
             )
         
+        with gr.Tab("🧭 AI导览"):
+            guide_section = create_ai_guide_section()
+            
+            # Initialize AI Guide Service
+            # guide_service = AIGuideService()
+            
+            # Handle map update
+            def update_map(lat, lng):
+                return f'''
+                <div style="height: 500px; border-radius: 15px; overflow: hidden; border: 2px solid #e0e0e0;">
+                    <iframe 
+                        src="https://www.amap.com/place/100000011842430?zoom=15&markers=pos:{lng},{lat}|title:当前位置|content:AI导览位置" 
+                        width="100%" 
+                        height="100%" 
+                        frameborder="0" 
+                        style="border:0;">
+                    </iframe>
+                </div>
+                '''
+            
+            # Handle guide generation
+            def run_ai_guide(lat, lng, image, voice_style, speed):
+                # Temporary placeholder for testing map functionality
+                guide_text = f"已在位置 ({lat}, {lng}) 生成导览词，但由于未配置API密钥，无法生成完整导览内容。"
+                return guide_text, None
+            
+            guide_section['button'].click(
+                fn=run_ai_guide,
+                inputs=[
+                    guide_section['lat_input'],
+                    guide_section['lng_input'],
+                    guide_section['image_upload'],
+                    guide_section['voice_style'],
+                    guide_section['speed']
+                ],
+                outputs=[
+                    guide_section['guide_output'],
+                    guide_section['audio_output']
+                ]
+            )
+            
+            # Update map when coordinates change
+            guide_section['lat_input'].change(
+                fn=update_map,
+                inputs=[guide_section['lat_input'], guide_section['lng_input']],
+                outputs=guide_section['map_html']
+            )
+            
+            guide_section['lng_input'].change(
+                fn=update_map,
+                inputs=[guide_section['lat_input'], guide_section['lng_input']],
+                outputs=guide_section['map_html']
+            )
+        
         with gr.Tab("🎬 视频制作"):
             video_section = create_video_editor_section()
             
@@ -260,7 +318,7 @@ def main():
     # Launch the application
     app.launch(
         server_name="0.0.0.0",
-        server_port=7861,
+        server_port=7862,
         share=False,
         inbrowser=True,
         debug=False
